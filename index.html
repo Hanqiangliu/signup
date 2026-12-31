@@ -22,9 +22,13 @@ button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:var(--green
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:15px}.stat{background:#f5f9f6;padding:13px;border-radius:11px}.stat b{display:block;font-size:27px}.good{color:#16845b}.bad{color:#b33d3d}
 table{width:100%;border-collapse:collapse;margin-top:12px}td,th{text-align:left;border-bottom:1px solid #e7eee9;padding:10px;font-size:14px}
 .notice{margin-top:11px;padding:11px;border-radius:9px;background:#edf6ef}.error{background:#fff0ef;color:#a33d3d}
-#qrModal{position:fixed;inset:0;z-index:1000;background:#07130deF;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:20px;color:white}
+#qr{max-width:100%}#qr canvas,#qr img{display:block;max-width:100%;height:auto}
+@media(max-width:560px){#qrModal{padding:12px}#qrModal .qr-large{width:90vw;height:90vw;padding:12px}#qrModal button{font-size:16px;padding:12px 20px}}
+#qrModal{position:fixed;inset:0;width:100vw;height:100dvh;z-index:10000;background:#07130df2;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:18px;color:white;overflow:auto}
+#qrModal .qr-large{display:flex;align-items:center;justify-content:center;width:min(92vw,82vh);height:min(92vw,82vh);max-width:760px;max-height:760px;padding:18px;background:#fff;border-radius:18px;box-shadow:0 12px 50px #0008}
+#qrModal .qr-large img{display:block;width:100%;height:100%;object-fit:contain}
+body.qr-open{overflow:hidden}
 #qrModal .qr-large{background:white;padding:24px;border-radius:18px;max-width:min(88vw,75vh);max-height:min(88vw,75vh)}
-#qrModal .qr-large img,#qrModal .qr-large canvas{width:min(68vw,58vh)!important;height:min(68vw,58vh)!important;max-width:100%;max-height:100%}
 #qrModal button{margin-top:20px;background:white;color:#17452e}
 @media(max-width:760px){.course-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.course-tile:last-child{grid-column:span 2}.card{padding:16px}.session-head{align-items:flex-start;flex-direction:column}}
 @media(max-width:420px){.stats{gap:6px}.stat{padding:10px}.stat b{font-size:23px}td,th{padding:8px 5px}}
@@ -46,7 +50,8 @@ table{width:100%;border-collapse:collapse;margin-top:12px}td,th{text-align:left;
 <section class="card">
 <h2>学生名单管理</h2><p class="muted">支持 Excel（.xlsx/.xls）和 CSV。若表格有序号列，姓名放在 B 列；只有姓名一列时放在 A 列。</p>
 <div id="dropZone" class="drop"><strong>将学生名单文件拖到这里</strong><span class="muted">也可以点击下方按钮选择电脑中的文件</span><div class="actions" style="justify-content:center"><button id="pickFile" class="secondary">选择文件</button><button id="template" class="secondary">下载 Excel 模板</button></div><input id="file" type="file" accept=".xlsx,.xls,.csv"></div>
-<div class="actions"><button id="import">导入名单</button></div><div id="importMsg"></div>
+<div class="actions"><button id="import">确认导入名单</button><button id="clearRoster" class="danger">清理当前课程名单</button></div>
+<div id="rosterStatus" class="notice hidden"></div><div id="importMsg"></div>
 </section>
 <section class="card">
 <div class="session-head"><div><h2>本次签到</h2><div id="today" class="session-date"></div></div></div>
@@ -56,7 +61,7 @@ table{width:100%;border-collapse:collapse;margin-top:12px}td,th{text-align:left;
 <p id="link" class="muted"></p><div id="qr" title="点击放大二维码"></div>
 <p class="muted">点击二维码可全屏放大，便于教室后排扫描。</p>
 <div class="stats"><div class="stat"><b id="nAll">0</b><span class="muted">应到</span></div><div class="stat"><b id="nYes" class="good">0</b><span class="muted">已签到</span></div><div class="stat"><b id="nNo" class="bad">0</b><span class="muted">未签到</span></div></div>
-<div class="actions"><button id="refresh" class="secondary">刷新名单</button><button id="end" class="danger">结束签到</button></div>
+<div class="actions"><button id="refresh" class="secondary">刷新名单</button><button id="export" class="secondary">导出全部签到记录 Excel</button><button id="end" class="danger">结束签到</button></div>
 </div>
 </section>
 <section class="card"><h2>考勤名单</h2><div id="table" class="muted">开始签到后显示本场考勤状态。</div></section>
@@ -87,7 +92,17 @@ async function studentMode(){
  const seen=new Set();data.forEach(x=>{if(seen.has(x.student_id))return;seen.add(x.student_id);const o=document.createElement("option");o.value=x.student_id;o.textContent=x.student_name;sel.append(o)});
  }catch(e){note("stMsg",e.message,true);$("submit").disabled=true}
 }
-$("submit").onclick=async()=>{if(!$("stName").value)return note("stMsg","请先选择姓名",true);$("submit").disabled=true;const {data,error}=await db.rpc("submit_class_checkin",{p_token:token,p_student_id:$("stName").value});if(error){note("stMsg",error.message,true);$("submit").disabled=false}else note("stMsg",data||"签到成功！")};
+$("submit").onclick=async()=>{
+ const sid=$("stName").value;if(!sid)return note("stMsg","请先选择姓名",true);
+ const stamp=`classcheckin:${token}:${sid}`;
+ if(localStorage.getItem(stamp)){note("stMsg","今天已签到，无需重复提交。");$("submit").disabled=true;return}
+ $("submit").disabled=true;
+ const {data,error}=await db.rpc("submit_class_checkin",{p_token:token,p_student_id:sid});
+ if(error){note("stMsg",error.message,true);$("submit").disabled=false;return}
+ const result=String(data||"签到成功！");
+ if(result.includes("已签到")||result.includes("今天已签到")){localStorage.setItem(stamp,"1");note("stMsg","今天已签到，无需重复提交。");}
+ else{localStorage.setItem(stamp,"1");note("stMsg","签到成功！今天已完成签到。");}
+};
 $("login").onclick=async()=>{const {error}=await db.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error)return note("loginMsg",error.message,true);authCheck()};
 async function authCheck(){const {data}=await db.auth.getSession();if(data.session){$("loginBox").classList.add("hidden");$("panel").classList.remove("hidden");await loadCourses()}}
 $("logout").onclick=async()=>{await db.auth.signOut();location.reload()};
@@ -108,14 +123,24 @@ async function loadCourses(){
    const b=document.createElement("button");
    b.className="course-tile"+(selectedCourseId===courseIdByName[name]?" active":"");
    b.textContent=name;
-   b.onclick=()=>{selectedCourseId=courseIdByName[name];renderCourseSelection();note("courseMsg","当前课程："+name)};
+   b.onclick=async()=>{selectedCourseId=courseIdByName[name];renderCourseSelection();note("courseMsg","当前课程："+name);await loadRosterStatus()};
    grid.append(b);
  });
  if(!selectedCourseId||!Object.values(courseIdByName).includes(selectedCourseId))selectedCourseId=courseIdByName[COURSE_NAMES[0]];
  renderCourseSelection();
+ await loadRosterStatus();
 }
 function renderCourseSelection(){
  [...$("courseGrid").children].forEach(b=>b.classList.toggle("active",courseIdByName[b.textContent]===selectedCourseId));
+}
+async function loadRosterStatus(){
+ const box=$("rosterStatus");
+ if(!selectedCourseId){box.classList.add("hidden");return}
+ const {count,error}=await db.from("students").select("id",{count:"exact",head:true}).eq("course_id",selectedCourseId);
+ if(error){box.classList.remove("hidden");note("rosterStatus","名单状态读取失败："+error.message,true);return}
+ box.classList.remove("hidden");
+ if((count||0)>0)note("rosterStatus",`本课程已导入名单，共 ${count} 人。名单会自动保存在数据库中，后续打开页面无需重复上传。`);
+ else note("rosterStatus","本课程尚未导入名单，请上传学生名单。");
 }
 $("pickFile").onclick=()=>$("file").click();
 $("file").onchange=e=>{selectedFile=e.target.files[0]||null;showFile()};
@@ -134,22 +159,108 @@ $("import").onclick=async()=>{
   const {data:old,error:qe}=await db.from("students").select("name").eq("course_id",selectedCourseId);if(qe)throw qe;
   const oldSet=new Set((old||[]).map(x=>normName(x.name)));
   const fresh=names.filter(n=>!oldSet.has(normName(n)));
-  if(!fresh.length){note("importMsg",`名单中 ${names.length} 个姓名均已存在，本次未重复导入。`);return}
+  if(!fresh.length){note("importMsg",`学生名单上传成功。名单中 ${names.length} 个姓名均已存在，未重复导入。`);await loadRosterStatus();return}
   const {error}=await db.from("students").insert(fresh.map(name=>({course_id:selectedCourseId,name})));if(error)throw error;
-  note("importMsg",`读取 ${names.length} 个不同姓名；新增 ${fresh.length} 人，跳过文件内及数据库中已存在的重复姓名 ${names.length-fresh.length} 人。`);
+  note("importMsg",`学生名单上传成功。读取 ${names.length} 个不同姓名；新增 ${fresh.length} 人，跳过已存在的重复姓名 ${names.length-fresh.length} 人。`);await loadRosterStatus();
  }catch(e){note("importMsg",e.message,true)}
+};
+$("clearRoster").onclick=async()=>{
+ if(!selectedCourseId)return note("importMsg","请先选择课程",true);
+ const course=COURSE_NAMES.find(n=>courseIdByName[n]===selectedCourseId)||"当前课程";
+ if(!confirm(`确定清理“${course}”的全部学生名单吗？此操作会删除这些学生对应的历史签到明细，建议先导出历史记录。`))return;
+ const {error}=await db.from("students").delete().eq("course_id",selectedCourseId);
+ if(error)return note("importMsg","清理失败："+error.message,true);
+ selectedFile=null;$("file").value="";$("dropZone").querySelector("strong").textContent="将学生名单文件拖到这里";
+ note("importMsg","当前课程名单已清理，可以重新上传名单。");await loadRosterStatus();
 };
 $("start").onclick=async()=>{
  if(!selectedCourseId)return alert("请先选择课程");
- const sessionName=localDate();const t=crypto.randomUUID()+crypto.randomUUID().replaceAll("-","");
- const {data,error}=await db.from("sessions").insert({course_id:selectedCourseId,name:sessionName,token:t,is_active:true}).select().single();if(error)return alert(error.message);
- active=data;$("session").classList.remove("hidden");const u=location.origin+location.pathname+"?s="+t;$("link").textContent=u;$("qr").innerHTML="";new QRCode($("qr"),{text:u,width:210,height:210});await refresh();if(timer)clearInterval(timer);timer=setInterval(refresh,5000);
+ const sessionName=localDate();
+ // 使用标准 UUID 作为签到令牌，避免不必要的超长二维码内容。
+ const t=crypto.randomUUID();
+ const {data,error}=await db.from("sessions").insert({course_id:selectedCourseId,name:sessionName,token:t,is_active:true}).select().single();
+ if(error)return alert(error.message);
+ active=data;
+ $("session").classList.remove("hidden");
+
+ // 从当前实际部署地址构造学生入口，保留 GitHub Pages 的 /signup/ 等子目录路径。
+ const studentUrl=new URL(location.href);
+ studentUrl.search="";
+ studentUrl.hash="";
+ studentUrl.searchParams.set("s",t);
+ const u=studentUrl.toString();
+
+ $("link").textContent=u;
+ $("link").style.wordBreak="break-all";
+ $("qr").innerHTML="";
+ try{
+   new QRCode($("qr"),{
+     text:u,
+     width:280,
+     height:280,
+     colorDark:"#000000",
+     colorLight:"#ffffff",
+     correctLevel:QRCode.CorrectLevel.L
+   });
+   // qrcodejs may render canvas or img depending on browser; ensure the QR is fully visible.
+   const qrNode=$("qr").querySelector("canvas, img");
+   if(!qrNode)throw new Error("二维码图像未成功生成");
+ }catch(qrError){
+   $("link").innerHTML="";
+   const a=document.createElement("a");a.href=u;a.textContent="二维码生成失败，点击此处打开学生签到页面";a.target="_blank";a.rel="noopener";
+   $("link").append(a);
+   alert("二维码生成失败："+qrError.message);
+   return;
+ }
+ // 同时提供可点击入口，便于教师自行验证二维码所指向的页面。
+ const direct=document.createElement("a");
+ direct.href=u;direct.target="_blank";direct.rel="noopener";
+ direct.textContent="（点击测试学生签到入口）";
+ direct.style.marginLeft="6px";
+ $("link").append(direct);
+ await refresh();
+ if(timer)clearInterval(timer);
+ timer=setInterval(refresh,5000);
 };
 async function refresh(){if(!active)return;const a=await db.from("students").select("id,name").eq("course_id",active.course_id).order("name");const b=await db.from("checkins").select("student_id").eq("session_id",active.id);if(a.error||b.error)return;const done=new Set((b.data||[]).map(x=>x.student_id));$("nAll").textContent=a.data.length;$("nYes").textContent=done.size;$("nNo").textContent=a.data.length-done.size;$("table").innerHTML="<table><tr><th>姓名</th><th>状态</th></tr>"+a.data.map(x=>`<tr><td>${esc(x.name)}</td><td class="${done.has(x.id)?"good":"bad"}">${done.has(x.id)?"已签到":"未签到"}</td></tr>`).join("")+"</table>"}
 function esc(x){return String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("refresh").onclick=refresh;
 $("end").onclick=async()=>{if(!confirm("确定结束本次签到？"))return;const {error}=await db.from("sessions").update({is_active:false}).eq("id",active.id);if(error)alert(error.message);else{clearInterval(timer);alert("签到已结束")}};
-function openQr(){const node=$("qr").querySelector("canvas, img");if(!node)return;$("qrLarge").innerHTML="";const clone=node.cloneNode(true);clone.style.width="min(68vw,58vh)";clone.style.height="min(68vw,58vh)";$("qrLarge").append(clone);$("qrModal").classList.remove("hidden")}
-$("qr").onclick=openQr;$("closeQr").onclick=()=>$("qrModal").classList.add("hidden");$("qrModal").onclick=e=>{if(e.target===$("qrModal"))$("qrModal").classList.add("hidden")};document.addEventListener("keydown",e=>{if(e.key==="Escape")$("qrModal").classList.add("hidden")});
+$("export").onclick=async()=>{
+ if(!selectedCourseId)return alert("请先选择课程");
+ const courseName=COURSE_NAMES.find(n=>courseIdByName[n]===selectedCourseId)||"课程";
+ $("export").disabled=true;$("export").textContent="正在整理…";
+ try{
+  const {data:students,error:se}=await db.from("students").select("id,name").eq("course_id",selectedCourseId).order("name");
+  if(se)throw se;
+  const {data:sessions,error:xe}=await db.from("sessions").select("id,name,created_at").eq("course_id",selectedCourseId).order("created_at");
+  if(xe)throw xe;
+  const {data:checks,error:ce}=await db.from("checkins").select("session_id,student_id");
+  if(ce)throw ce;
+  const sessionList=sessions||[],studentList=students||[],checkList=checks||[];
+  const dateLabel=x=>{const d=new Date(x.created_at||x.name);if(!Number.isNaN(d.getTime()))return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;return String(x.name||"签到")};
+  const dates=sessionList.map(dateLabel);
+  const rows=[["编号","姓名",...dates]];
+  const bySession=new Map();
+  checkList.forEach(c=>{if(!bySession.has(c.session_id))bySession.set(c.session_id,new Set());bySession.get(c.session_id).add(c.student_id)});
+  studentList.forEach((st,i)=>rows.push([i+1,st.name,...sessionList.map(sess=>(bySession.get(sess.id)||new Set()).has(st.id)?"已签到":"未签到")]));
+  const ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=[{wch:8},{wch:20},...dates.map(()=>({wch:16}))];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"签到汇总");
+  const safe=courseName.replace(/[\\/:*?"<>|]/g,"_");XLSX.writeFile(wb,`${safe}_课堂签到汇总.xlsx`);
+ }catch(e){alert("导出失败："+(e.message||e))}
+ finally{$("export").disabled=false;$("export").textContent="导出全部签到记录 Excel"}
+};
+function closeQr(){$("qrModal").classList.add("hidden");document.body.classList.remove("qr-open")}
+function openQr(){
+ const canvas=$("qr").querySelector("canvas");const originalImg=$("qr").querySelector("img");
+ let dataUrl="";
+ if(canvas){try{dataUrl=canvas.toDataURL("image/png")}catch(e){}}
+ if(!dataUrl&&originalImg)dataUrl=originalImg.src;
+ if(!dataUrl)return;
+ $("qrLarge").innerHTML="";
+ const img=document.createElement("img");img.src=dataUrl;img.alt="课堂签到二维码";img.width=720;img.height=720;img.style.width="100%";img.style.height="100%";img.style.objectFit="contain";img.style.imageRendering="pixelated";
+ $("qrLarge").append(img);$("qrModal").classList.remove("hidden");document.body.classList.add("qr-open");
+}
+$("qr").onclick=openQr;$("closeQr").onclick=closeQr;$("qrModal").onclick=e=>{if(e.target===$("qrModal"))closeQr()};document.addEventListener("keydown",e=>{if(e.key==="Escape")closeQr()});
 </script>
 </body></html>
