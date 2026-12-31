@@ -1,31 +1,155 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>课堂快速签到</title>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>课堂快速签到</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f3f7f4;color:#1d2b23;font-family:system-ui,"Microsoft YaHei",sans-serif}header{background:white;padding:16px 22px;border-bottom:1px solid #dce6df}main{max-width:960px;margin:24px auto;padding:0 14px}.card{background:white;border:1px solid #dce6df;border-radius:15px;padding:20px;margin-bottom:15px}h1{font-size:20px;margin:0}h2{font-size:17px;margin:0 0 14px}label{display:block;margin:12px 0 6px;color:#637168;font-size:13px}input,select{width:100%;padding:11px;border:1px solid #d4ded7;border-radius:8px;font:inherit}button{padding:11px 16px;border:0;border-radius:8px;background:#16845b;color:white;font:inherit;font-weight:600;cursor:pointer;margin:8px 5px 0 0}.secondary{background:#eaf2ed;color:#24543c}.danger{background:#a33d3d}.muted{color:#69776e;font-size:13px}.hidden{display:none!important}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.stat{background:#f3f7f4;padding:13px;border-radius:10px}.stat b{display:block;font-size:26px}.good{color:#16845b}.bad{color:#b33d3d}table{width:100%;border-collapse:collapse;margin-top:12px}td,th{text-align:left;border-bottom:1px solid #e5ebe7;padding:9px;font-size:14px}#qr{background:white;padding:8px;display:inline-block} .notice{margin-top:12px;padding:10px;border-radius:8px;background:#edf6ef}.error{background:#fff0ef;color:#a33d3d}@media(max-width:600px){.grid{grid-template-columns:1fr 1fr}.card{padding:15px}}
-</style></head><body><header><h1>课堂快速签到</h1><span id="conn" class="muted">正在连接…</span></header><main>
-<section id="config" class="card hidden"><h2>数据库配置</h2><p class="muted">部署前请将代码中的 SUPABASE_URL 和 SUPABASE_ANON_KEY 替换为自己的项目参数。只能使用 anon public key，不能使用 service_role key。</p><input id="url" placeholder="Supabase Project URL"><input id="key" placeholder="anon public key" style="margin-top:8px"><button id="apply">连接</button><div id="configMsg"></div></section>
-<section id="student" class="card hidden"><h2 id="stTitle">课堂签到</h2><p class="muted">请选择自己的姓名，提交后完成签到。</p><label>姓名</label><select id="stName"><option value="">读取名单中…</option></select><button id="submit" style="width:100%">确认签到</button><div id="stMsg"></div></section>
-<section id="teacher" class="hidden"><div id="loginBox" class="card"><h2>教师登录</h2><label>邮箱</label><input id="email" type="email"><label>密码</label><input id="password" type="password"><button id="login">登录</button><div id="loginMsg"></div></div>
-<div id="panel" class="hidden"><section class="card"><button id="logout" class="secondary" style="float:right">退出</button><h2>课程与学生名单</h2><label>新课程名称</label><input id="courseName" placeholder="例如：园艺学基础"><button id="addCourse">创建课程</button><label>选择课程</label><select id="course"></select><label>上传学生名单 Excel/CSV（姓名放在 B 列；单列名单放 A 列）</label><input id="file" type="file" accept=".xlsx,.xls,.csv"><button id="import" class="secondary">导入名单</button><div id="importMsg"></div></section>
-<section class="card"><h2>本次签到</h2><label>场次名称</label><input id="sessionName" placeholder="例如：第3周周一上午"><button id="start">开始签到并生成二维码</button><div id="session" class="hidden"><p id="link" class="muted"></p><div id="qr"></div><div class="grid"><div class="stat"><b id="nAll">0</b><span class="muted">应到</span></div><div class="stat"><b id="nYes" class="good">0</b><span class="muted">已签到</span></div><div class="stat"><b id="nNo" class="bad">0</b><span class="muted">未签到</span></div></div><button id="refresh" class="secondary">刷新名单</button><button id="end" class="danger">结束签到</button></div></section><section class="card"><h2>考勤名单</h2><div id="table" class="muted">开始签到后显示。</div></section></div></section></main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script><script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+:root{--green:#167b55;--green2:#eaf5ef;--ink:#20352a;--muted:#718078;--line:#dce8e0;--bg:#f3f7f4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,"Microsoft YaHei",sans-serif}
+header{background:#fff;border-bottom:1px solid var(--line);padding:17px 22px}header h1{font-size:21px;margin:0}header small{color:var(--muted)}
+main{max-width:1020px;margin:25px auto;padding:0 16px}.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:21px;margin-bottom:16px;box-shadow:0 3px 12px #173b2410}
+h2{font-size:18px;margin:0 0 15px}h3{font-size:15px;margin:0 0 7px}label{display:block;color:var(--muted);font-size:13px;margin:12px 0 6px}
+input,select{width:100%;padding:12px;border:1px solid #d5e0d8;border-radius:9px;font:inherit;background:#fff;color:var(--ink)}
+button{border:0;border-radius:9px;background:var(--green);color:#fff;padding:11px 17px;font:inherit;font-weight:650;cursor:pointer}
+button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:var(--green2);color:#24583e}.danger{background:#a94343}.muted{font-size:13px;color:var(--muted)}.hidden{display:none!important}
+.course-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.course-tile{background:#f8fbf9;border:1px solid var(--line);color:var(--ink);min-height:82px;padding:13px 10px;text-align:center;display:flex;align-items:center;justify-content:center;line-height:1.45}
+.course-tile.active{background:var(--green2);border:2px solid var(--green);color:var(--green)}
+.drop{border:2px dashed #b8cec0;border-radius:12px;background:#f9fcfa;padding:22px;text-align:center;transition:.15s}.drop.over{background:#e7f5ec;border-color:var(--green)}
+.drop strong{display:block;margin-bottom:5px}.drop input{display:none}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.session-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.session-date{font-size:16px;font-weight:700}
+#qr{display:inline-flex;background:white;padding:12px;border:1px solid var(--line);border-radius:12px;margin-top:12px;cursor:zoom-in}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:15px}.stat{background:#f5f9f6;padding:13px;border-radius:11px}.stat b{display:block;font-size:27px}.good{color:#16845b}.bad{color:#b33d3d}
+table{width:100%;border-collapse:collapse;margin-top:12px}td,th{text-align:left;border-bottom:1px solid #e7eee9;padding:10px;font-size:14px}
+.notice{margin-top:11px;padding:11px;border-radius:9px;background:#edf6ef}.error{background:#fff0ef;color:#a33d3d}
+#qrModal{position:fixed;inset:0;z-index:1000;background:#07130deF;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:20px;color:white}
+#qrModal .qr-large{background:white;padding:24px;border-radius:18px;max-width:min(88vw,75vh);max-height:min(88vw,75vh)}
+#qrModal .qr-large img,#qrModal .qr-large canvas{width:min(68vw,58vh)!important;height:min(68vw,58vh)!important;max-width:100%;max-height:100%}
+#qrModal button{margin-top:20px;background:white;color:#17452e}
+@media(max-width:760px){.course-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.course-tile:last-child{grid-column:span 2}.card{padding:16px}.session-head{align-items:flex-start;flex-direction:column}}
+@media(max-width:420px){.stats{gap:6px}.stat{padding:10px}.stat b{font-size:23px}td,th{padding:8px 5px}}
+</style>
+</head>
+<body>
+<header><h1>课堂快速签到</h1><small id="conn">正在连接数据库…</small></header>
+<main>
+<section id="config" class="card hidden"><h2>数据库配置</h2><p class="muted">请检查 HTML 中的 Supabase 项目参数。</p><input id="url" placeholder="Supabase Project URL"><input id="key" placeholder="Publishable key" style="margin-top:8px"><button id="apply" style="margin-top:10px">连接</button><div id="configMsg"></div></section>
+<section id="student" class="card hidden"><h2 id="stTitle">课堂签到</h2><p class="muted">请从名单中选择自己的姓名，每人每场只能签到一次。</p><label>选择姓名</label><select id="stName"><option value="">正在读取名单…</option></select><button id="submit" style="width:100%;margin-top:12px">确认签到</button><div id="stMsg"></div></section>
+<section id="teacher" class="hidden">
+<div id="loginBox" class="card"><h2>教师登录</h2><label>邮箱</label><input id="email" type="email" autocomplete="username"><label>密码</label><input id="password" type="password" autocomplete="current-password"><button id="login" style="margin-top:12px">登录</button><div id="loginMsg"></div></div>
+<div id="panel" class="hidden">
+<section class="card">
+<div class="session-head"><h2>选择课程</h2><button id="logout" class="secondary">退出</button></div>
+<p class="muted">请选择本次点名课程。课程固定列出，无需输入或下拉选择。</p>
+<div id="courseGrid" class="course-grid"></div><div id="courseMsg"></div>
+</section>
+<section class="card">
+<h2>学生名单管理</h2><p class="muted">支持 Excel（.xlsx/.xls）和 CSV。若表格有序号列，姓名放在 B 列；只有姓名一列时放在 A 列。</p>
+<div id="dropZone" class="drop"><strong>将学生名单文件拖到这里</strong><span class="muted">也可以点击下方按钮选择电脑中的文件</span><div class="actions" style="justify-content:center"><button id="pickFile" class="secondary">选择文件</button><button id="template" class="secondary">下载 Excel 模板</button></div><input id="file" type="file" accept=".xlsx,.xls,.csv"></div>
+<div class="actions"><button id="import">导入名单</button></div><div id="importMsg"></div>
+</section>
+<section class="card">
+<div class="session-head"><div><h2>本次签到</h2><div id="today" class="session-date"></div></div></div>
+<p class="muted">场次名称自动使用当天日期，不需要手动填写。</p>
+<button id="start">开始签到并生成二维码</button>
+<div id="session" class="hidden">
+<p id="link" class="muted"></p><div id="qr" title="点击放大二维码"></div>
+<p class="muted">点击二维码可全屏放大，便于教室后排扫描。</p>
+<div class="stats"><div class="stat"><b id="nAll">0</b><span class="muted">应到</span></div><div class="stat"><b id="nYes" class="good">0</b><span class="muted">已签到</span></div><div class="stat"><b id="nNo" class="bad">0</b><span class="muted">未签到</span></div></div>
+<div class="actions"><button id="refresh" class="secondary">刷新名单</button><button id="end" class="danger">结束签到</button></div>
+</div>
+</section>
+<section class="card"><h2>考勤名单</h2><div id="table" class="muted">开始签到后显示本场考勤状态。</div></section>
+</div></section>
+</main>
+<div id="qrModal" class="hidden"><div class="qr-large" id="qrLarge"></div><button id="closeQr">关闭全屏（Esc）</button></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <script>
-// 部署前将下面两项替换为 Supabase 项目参数；anon public key 可公开，service_role key 绝不可放在网页中。
 const SUPABASE_URL = "https://lpyhojwzohdnvzfshsbe.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_zf-CX6k6RLLKL7E8CaVVNg_MMDNQ4g_";
-let db=null, active=null, timer=null; const $=x=>document.getElementById(x); const token=new URLSearchParams(location.search).get("s");
-function note(id,t,err=false){$(id).className=err?"notice error":"notice";$(id).textContent=t}
+const COURSE_NAMES = ["试验设计与统计分析","秋菜生产调查","园艺作物研究法","科技论文写作","高级现代园艺学基础"];
+let db=null,active=null,timer=null,selectedCourseId=null,selectedFile=null;
+const $=id=>document.getElementById(id);
+const token=new URLSearchParams(location.search).get("s");
+function note(id,msg,err=false){$(id).className=err?"notice error":"notice";$(id).textContent=msg}
+function normName(v){return String(v??"").normalize("NFKC").replace(/\s+/g,"").trim().toLocaleLowerCase()}
+function localDate(){const d=new Date();return `${d.getFullYear()}年${String(d.getMonth()+1).padStart(2,"0")}月${String(d.getDate()).padStart(2,"0")}日`}
+$("today").textContent=localDate();
 function startApp(url,key){db=supabase.createClient(url,key);$("conn").textContent="数据库已连接";$("config").classList.add("hidden");if(token)studentMode();else{$("teacher").classList.remove("hidden");authCheck()}}
 if(SUPABASE_URL.startsWith("https://")&&(SUPABASE_ANON_KEY.startsWith("ey")||SUPABASE_ANON_KEY.startsWith("sb_publishable_")))startApp(SUPABASE_URL,SUPABASE_ANON_KEY);else{$("config").classList.remove("hidden");$("teacher").classList.remove("hidden");$("conn").textContent="等待配置";$("apply").onclick=()=>startApp($("url").value.trim(),$("key").value.trim())}
-async function studentMode(){$("student").classList.remove("hidden");$("teacher").classList.add("hidden");try{let {data,error}=await db.rpc("public_session_roster",{p_token:token});if(error)throw error;if(!data?.length)throw Error("签到已结束或链接无效");$("stTitle").textContent=data[0].session_name;let s=$("stName");s.innerHTML='<option value="">请选择姓名</option>';data.forEach(x=>{let o=document.createElement("option");o.value=x.student_id;o.textContent=x.student_name;s.append(o)})}catch(e){note("stMsg",e.message,true);$("submit").disabled=true}}
-$("submit").onclick=async()=>{if(!$("stName").value)return note("stMsg","请先选择姓名",true);$("submit").disabled=true;let {data,error}=await db.rpc("submit_class_checkin",{p_token:token,p_student_id:$("stName").value});if(error){note("stMsg",error.message,true);$("submit").disabled=false}else note("stMsg",data||"签到成功！")};
-$("login").onclick=async()=>{let {error}=await db.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error)return note("loginMsg",error.message,true);authCheck()};
-async function authCheck(){let {data}=await db.auth.getSession();if(data.session){$("loginBox").classList.add("hidden");$("panel").classList.remove("hidden");loadCourses()}}
+async function studentMode(){
+ $("student").classList.remove("hidden");$("teacher").classList.add("hidden");
+ try{const {data,error}=await db.rpc("public_session_roster",{p_token:token});if(error)throw error;if(!data?.length)throw Error("签到已结束、二维码无效，或当前名单为空");
+ $("stTitle").textContent=data[0].session_name;const sel=$("stName");sel.innerHTML='<option value="">请选择姓名</option>';
+ // 按学生 ID 去重，避免重复选项；数据库中同名不同 ID 仍保留并提示区分。
+ const seen=new Set();data.forEach(x=>{if(seen.has(x.student_id))return;seen.add(x.student_id);const o=document.createElement("option");o.value=x.student_id;o.textContent=x.student_name;sel.append(o)});
+ }catch(e){note("stMsg",e.message,true);$("submit").disabled=true}
+}
+$("submit").onclick=async()=>{if(!$("stName").value)return note("stMsg","请先选择姓名",true);$("submit").disabled=true;const {data,error}=await db.rpc("submit_class_checkin",{p_token:token,p_student_id:$("stName").value});if(error){note("stMsg",error.message,true);$("submit").disabled=false}else note("stMsg",data||"签到成功！")};
+$("login").onclick=async()=>{const {error}=await db.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error)return note("loginMsg",error.message,true);authCheck()};
+async function authCheck(){const {data}=await db.auth.getSession();if(data.session){$("loginBox").classList.add("hidden");$("panel").classList.remove("hidden");await loadCourses()}}
 $("logout").onclick=async()=>{await db.auth.signOut();location.reload()};
-async function loadCourses(){let {data,error}=await db.from("courses").select("*").order("created_at");if(error)return;let s=$("course");s.innerHTML="";data.forEach(c=>{let o=document.createElement("option");o.value=c.id;o.textContent=c.name;s.append(o)})}
-$("addCourse").onclick=async()=>{let name=$("courseName").value.trim();if(!name)return;let {error}=await db.from("courses").insert({name});if(error)note("importMsg",error.message,true);else loadCourses()};
-$("import").onclick=async()=>{let f=$("file").files[0],cid=$("course").value;if(!f||!cid)return note("importMsg","请先选择课程和文件",true);try{let w=XLSX.read(await f.arrayBuffer()),a=XLSX.utils.sheet_to_json(w.Sheets[w.SheetNames[0]],{header:1});let names=a.map((r,i)=>String(r[1]??r[0]??"").trim()).filter((x,i)=>x&&!(i===0&&/姓名|name/i.test(x)));if(!names.length)throw Error("未识别到姓名，请检查 A/B 列");let {error}=await db.from("students").insert(names.map(name=>({course_id:cid,name})));if(error)throw error;note("importMsg",`已导入 ${names.length} 人`)}catch(e){note("importMsg",e.message,true)}};
-$("start").onclick=async()=>{let cid=$("course").value;if(!cid)return alert("请先创建并选择课程");let t=crypto.randomUUID()+crypto.randomUUID().replaceAll("-","");let {data,error}=await db.from("sessions").insert({course_id:cid,name:$("sessionName").value.trim()||"课堂签到",token:t,is_active:true}).select().single();if(error)return alert(error.message);active=data;$("session").classList.remove("hidden");let url=location.origin+location.pathname+"?s="+t;$("link").textContent=url;$("qr").innerHTML="";new QRCode($("qr"),{text:url,width:190,height:190});await refresh();timer=setInterval(refresh,5000)};
-async function refresh(){if(!active)return;let a=await db.from("students").select("id,name").eq("course_id",active.course_id).order("name");let b=await db.from("checkins").select("student_id").eq("session_id",active.id);if(a.error||b.error)return;let done=new Set((b.data||[]).map(x=>x.student_id));$("nAll").textContent=a.data.length;$("nYes").textContent=done.size;$("nNo").textContent=a.data.length-done.size;$("table").innerHTML="<table><tr><th>姓名</th><th>状态</th></tr>"+a.data.map(x=>`<tr><td>${esc(x.name)}</td><td class="${done.has(x.id)?"good":"bad"}">${done.has(x.id)?"已签到":"未签到"}</td></tr>`).join("")+"</table>"}
+let courseIdByName={};
+async function loadCourses(){
+ const {data,error}=await db.from("courses").select("*").order("created_at");
+ if(error){note("courseMsg",error.message,true);return}
+ const existing=new Map((data||[]).map(c=>[c.name,c.id]));
+ const missing=COURSE_NAMES.filter(n=>!existing.has(n));
+ if(missing.length){
+   const {error:ie}=await db.from("courses").insert(missing.map(name=>({name})));
+   if(ie){note("courseMsg","固定课程初始化失败："+ie.message,true);return}
+   return loadCourses();
+ }
+ courseIdByName=Object.fromEntries((data||[]).map(c=>[c.name,c.id]));
+ const grid=$("courseGrid");grid.innerHTML="";
+ COURSE_NAMES.forEach(name=>{
+   const b=document.createElement("button");
+   b.className="course-tile"+(selectedCourseId===courseIdByName[name]?" active":"");
+   b.textContent=name;
+   b.onclick=()=>{selectedCourseId=courseIdByName[name];renderCourseSelection();note("courseMsg","当前课程："+name)};
+   grid.append(b);
+ });
+ if(!selectedCourseId||!Object.values(courseIdByName).includes(selectedCourseId))selectedCourseId=courseIdByName[COURSE_NAMES[0]];
+ renderCourseSelection();
+}
+function renderCourseSelection(){
+ [...$("courseGrid").children].forEach(b=>b.classList.toggle("active",courseIdByName[b.textContent]===selectedCourseId));
+}
+$("pickFile").onclick=()=>$("file").click();
+$("file").onchange=e=>{selectedFile=e.target.files[0]||null;showFile()};
+function showFile(){if(selectedFile){$("dropZone").querySelector("strong").textContent="已选择："+selectedFile.name}}
+const dz=$("dropZone");["dragenter","dragover"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add("over")}));["dragleave","drop"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove("over")}));dz.addEventListener("drop",e=>{selectedFile=e.dataTransfer.files[0]||null;showFile()});
+$("template").onclick=()=>{const ws=XLSX.utils.aoa_to_sheet([["序号","姓名"],[1,"张三"],[2,"李四"]]);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"学生名单");XLSX.writeFile(wb,"课堂签到学生名单模板.xlsx")};
+$("import").onclick=async()=>{
+ if(!selectedCourseId)return note("importMsg","请先选择课程",true);if(!selectedFile)return note("importMsg","请先选择或拖入名单文件",true);
+ try{
+  const wb=XLSX.read(await selectedFile.arrayBuffer()),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""});
+  const meaningful=rows.filter(r=>r.some(v=>String(v??"").trim()!==""));if(!meaningful.length)throw Error("文件中没有有效数据");
+  const first=meaningful[0],useB=first.length>1&&String(first[1]??"").trim()!=="";
+  const names=[],seen=new Set();
+  meaningful.forEach((r,i)=>{let raw=useB?r[1]:r[0];let name=String(raw??"").trim();if(!name)return;if(i===0&&/^(姓名|学生姓名|name)$/i.test(name))return;const k=normName(name);if(!k||seen.has(k))return;seen.add(k);names.push(name)});
+  if(!names.length)throw Error("没有识别到有效姓名，请检查姓名列");
+  const {data:old,error:qe}=await db.from("students").select("name").eq("course_id",selectedCourseId);if(qe)throw qe;
+  const oldSet=new Set((old||[]).map(x=>normName(x.name)));
+  const fresh=names.filter(n=>!oldSet.has(normName(n)));
+  if(!fresh.length){note("importMsg",`名单中 ${names.length} 个姓名均已存在，本次未重复导入。`);return}
+  const {error}=await db.from("students").insert(fresh.map(name=>({course_id:selectedCourseId,name})));if(error)throw error;
+  note("importMsg",`读取 ${names.length} 个不同姓名；新增 ${fresh.length} 人，跳过文件内及数据库中已存在的重复姓名 ${names.length-fresh.length} 人。`);
+ }catch(e){note("importMsg",e.message,true)}
+};
+$("start").onclick=async()=>{
+ if(!selectedCourseId)return alert("请先选择课程");
+ const sessionName=localDate();const t=crypto.randomUUID()+crypto.randomUUID().replaceAll("-","");
+ const {data,error}=await db.from("sessions").insert({course_id:selectedCourseId,name:sessionName,token:t,is_active:true}).select().single();if(error)return alert(error.message);
+ active=data;$("session").classList.remove("hidden");const u=location.origin+location.pathname+"?s="+t;$("link").textContent=u;$("qr").innerHTML="";new QRCode($("qr"),{text:u,width:210,height:210});await refresh();if(timer)clearInterval(timer);timer=setInterval(refresh,5000);
+};
+async function refresh(){if(!active)return;const a=await db.from("students").select("id,name").eq("course_id",active.course_id).order("name");const b=await db.from("checkins").select("student_id").eq("session_id",active.id);if(a.error||b.error)return;const done=new Set((b.data||[]).map(x=>x.student_id));$("nAll").textContent=a.data.length;$("nYes").textContent=done.size;$("nNo").textContent=a.data.length-done.size;$("table").innerHTML="<table><tr><th>姓名</th><th>状态</th></tr>"+a.data.map(x=>`<tr><td>${esc(x.name)}</td><td class="${done.has(x.id)?"good":"bad"}">${done.has(x.id)?"已签到":"未签到"}</td></tr>`).join("")+"</table>"}
 function esc(x){return String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-$("refresh").onclick=refresh;$("end").onclick=async()=>{if(!confirm("确定结束本次签到？"))return;let {error}=await db.from("sessions").update({is_active:false}).eq("id",active.id);if(error)alert(error.message);else{clearInterval(timer);alert("签到已结束")}};
-</script></body></html>
+$("refresh").onclick=refresh;
+$("end").onclick=async()=>{if(!confirm("确定结束本次签到？"))return;const {error}=await db.from("sessions").update({is_active:false}).eq("id",active.id);if(error)alert(error.message);else{clearInterval(timer);alert("签到已结束")}};
+function openQr(){const node=$("qr").querySelector("canvas, img");if(!node)return;$("qrLarge").innerHTML="";const clone=node.cloneNode(true);clone.style.width="min(68vw,58vh)";clone.style.height="min(68vw,58vh)";$("qrLarge").append(clone);$("qrModal").classList.remove("hidden")}
+$("qr").onclick=openQr;$("closeQr").onclick=()=>$("qrModal").classList.add("hidden");$("qrModal").onclick=e=>{if(e.target===$("qrModal"))$("qrModal").classList.add("hidden")};document.addEventListener("keydown",e=>{if(e.key==="Escape")$("qrModal").classList.add("hidden")});
+</script>
+</body></html>
