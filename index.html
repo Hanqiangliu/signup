@@ -10,12 +10,12 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script><script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <script>
 // 部署前将下面两项替换为 Supabase 项目参数；anon public key 可公开，service_role key 绝不可放在网页中。
-const SUPABASE_URL = "PASTE_SUPABASE_PROJECT_URL_HERE";
-const SUPABASE_ANON_KEY = "PASTE_SUPABASE_ANON_KEY_HERE";
+const SUPABASE_URL = "https://lpyhojwzohdnvzfshsbe.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_zf-CX6k6RLLKL7E8CaVVNg_MMDNQ4g_";
 let db=null, active=null, timer=null; const $=x=>document.getElementById(x); const token=new URLSearchParams(location.search).get("s");
 function note(id,t,err=false){$(id).className=err?"notice error":"notice";$(id).textContent=t}
 function startApp(url,key){db=supabase.createClient(url,key);$("conn").textContent="数据库已连接";$("config").classList.add("hidden");if(token)studentMode();else{$("teacher").classList.remove("hidden");authCheck()}}
-if(SUPABASE_URL.startsWith("https://")&&SUPABASE_ANON_KEY.startsWith("ey"))startApp(SUPABASE_URL,SUPABASE_ANON_KEY);else{$("config").classList.remove("hidden");$("teacher").classList.remove("hidden");$("conn").textContent="等待配置";$("apply").onclick=()=>startApp($("url").value.trim(),$("key").value.trim())}
+if(SUPABASE_URL.startsWith("https://")&&(SUPABASE_ANON_KEY.startsWith("ey")||SUPABASE_ANON_KEY.startsWith("sb_publishable_")))startApp(SUPABASE_URL,SUPABASE_ANON_KEY);else{$("config").classList.remove("hidden");$("teacher").classList.remove("hidden");$("conn").textContent="等待配置";$("apply").onclick=()=>startApp($("url").value.trim(),$("key").value.trim())}
 async function studentMode(){$("student").classList.remove("hidden");$("teacher").classList.add("hidden");try{let {data,error}=await db.rpc("public_session_roster",{p_token:token});if(error)throw error;if(!data?.length)throw Error("签到已结束或链接无效");$("stTitle").textContent=data[0].session_name;let s=$("stName");s.innerHTML='<option value="">请选择姓名</option>';data.forEach(x=>{let o=document.createElement("option");o.value=x.student_id;o.textContent=x.student_name;s.append(o)})}catch(e){note("stMsg",e.message,true);$("submit").disabled=true}}
 $("submit").onclick=async()=>{if(!$("stName").value)return note("stMsg","请先选择姓名",true);$("submit").disabled=true;let {data,error}=await db.rpc("submit_class_checkin",{p_token:token,p_student_id:$("stName").value});if(error){note("stMsg",error.message,true);$("submit").disabled=false}else note("stMsg",data||"签到成功！")};
 $("login").onclick=async()=>{let {error}=await db.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error)return note("loginMsg",error.message,true);authCheck()};
