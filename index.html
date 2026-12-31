@@ -12,7 +12,7 @@ h2{font-size:18px;margin:0 0 15px}h3{font-size:15px;margin:0 0 7px}label{display
 input,select{width:100%;padding:12px;border:1px solid #d5e0d8;border-radius:9px;font:inherit;background:#fff;color:var(--ink)}
 button{border:0;border-radius:9px;background:var(--green);color:#fff;padding:11px 17px;font:inherit;font-weight:650;cursor:pointer}
 button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:var(--green2);color:#24583e}.danger{background:#a94343}.muted{font-size:13px;color:var(--muted)}.hidden{display:none!important}
-.course-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.student-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 12px}.student-choice{background:#f7faf8;color:var(--ink);border:1px solid var(--line);text-align:left;padding:11px 12px;font-weight:500}.student-choice.selected{background:var(--green2);border:2px solid var(--green);color:var(--green)}.attendance-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.attendance-item{border:1px solid var(--line);border-radius:9px;padding:9px 11px;display:flex;justify-content:space-between;gap:8px}.course-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .course-tile{background:#f8fbf9;border:1px solid var(--line);color:var(--ink);min-height:82px;padding:13px 10px;text-align:center;display:flex;align-items:center;justify-content:center;line-height:1.45}
 .course-tile.active{background:var(--green2);border:2px solid var(--green);color:var(--green)}
 .drop{border:2px dashed #b8cec0;border-radius:12px;background:#f9fcfa;padding:22px;text-align:center;transition:.15s}.drop.over{background:#e7f5ec;border-color:var(--green)}
@@ -30,7 +30,7 @@ table{width:100%;border-collapse:collapse;margin-top:12px}td,th{text-align:left;
 body.qr-open{overflow:hidden}
 #qrModal .qr-large{background:white;padding:24px;border-radius:18px;max-width:min(88vw,75vh);max-height:min(88vw,75vh)}
 #qrModal button{margin-top:20px;background:white;color:#17452e}
-@media(max-width:760px){.course-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.course-tile:last-child{grid-column:span 2}.card{padding:16px}.session-head{align-items:flex-start;flex-direction:column}}
+@media(max-width:760px){.attendance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.course-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.course-tile:last-child{grid-column:span 2}.card{padding:16px}.session-head{align-items:flex-start;flex-direction:column}}
 @media(max-width:420px){.stats{gap:6px}.stat{padding:10px}.stat b{font-size:23px}td,th{padding:8px 5px}}
 </style>
 </head>
@@ -38,7 +38,7 @@ body.qr-open{overflow:hidden}
 <header><h1>课堂快速签到</h1><small id="conn">正在连接数据库…</small></header>
 <main>
 <section id="config" class="card hidden"><h2>数据库配置</h2><p class="muted">请检查 HTML 中的 Supabase 项目参数。</p><input id="url" placeholder="Supabase Project URL"><input id="key" placeholder="Publishable key" style="margin-top:8px"><button id="apply" style="margin-top:10px">连接</button><div id="configMsg"></div></section>
-<section id="student" class="card hidden"><h2 id="stTitle">课堂签到</h2><p class="muted">请从名单中选择自己的姓名，每人每场只能签到一次。</p><label>选择姓名</label><select id="stName"><option value="">正在读取名单…</option></select><button id="submit" style="width:100%;margin-top:12px">确认签到</button><div id="stMsg"></div></section>
+<section id="student" class="card hidden"><h2 id="stTitle">课堂签到</h2><p class="muted">请从名单中选择自己的姓名，每人每场只能签到一次。</p><label>选择姓名</label><div id="studentGrid" class="student-grid"></div><select id="stName" class="hidden"><option value="">正在读取名单…</option></select><button id="submit" style="width:100%;margin-top:12px">确认签到</button><div id="stMsg"></div></section>
 <section id="teacher" class="hidden">
 <div id="loginBox" class="card"><h2>教师登录</h2><label>邮箱</label><input id="email" type="email" autocomplete="username"><label>密码</label><input id="password" type="password" autocomplete="current-password"><button id="login" style="margin-top:12px">登录</button><div id="loginMsg"></div></div>
 <div id="panel" class="hidden">
@@ -89,12 +89,15 @@ async function studentMode(){
  try{const {data,error}=await db.rpc("public_session_roster",{p_token:token});if(error)throw error;if(!data?.length)throw Error("签到已结束、二维码无效，或当前名单为空");
  $("stTitle").textContent=data[0].session_name;const sel=$("stName");sel.innerHTML='<option value="">请选择姓名</option>';
  // 按学生 ID 去重，避免重复选项；数据库中同名不同 ID 仍保留并提示区分。
- const seen=new Set();data.forEach(x=>{if(seen.has(x.student_id))return;seen.add(x.student_id);const o=document.createElement("option");o.value=x.student_id;o.textContent=x.student_name;sel.append(o)});
+ const seen=new Set();const grid=$("studentGrid");grid.innerHTML="";
+ data.forEach(x=>{if(seen.has(x.student_id))return;seen.add(x.student_id);const o=document.createElement("option");o.value=x.student_id;o.textContent=x.student_name;sel.append(o);
+ const b=document.createElement("button");b.type="button";b.className="student-choice";b.textContent=x.student_name;b.onclick=()=>{sel.value=x.student_id;[...grid.children].forEach(y=>y.classList.toggle("selected",y===b));};grid.append(b);
+ });
  }catch(e){note("stMsg",e.message,true);$("submit").disabled=true}
 }
 $("submit").onclick=async()=>{
  const sid=$("stName").value;if(!sid)return note("stMsg","请先选择姓名",true);
- const stamp=`classcheckin:${token}:${sid}`;
+ const stamp=`classcheckin:${new Date().toLocaleDateString("en-CA")}:${sid}`;
  if(localStorage.getItem(stamp)){note("stMsg","今天已签到，无需重复提交。");$("submit").disabled=true;return}
  $("submit").disabled=true;
  const {data,error}=await db.rpc("submit_class_checkin",{p_token:token,p_student_id:sid});
@@ -222,7 +225,18 @@ $("start").onclick=async()=>{
  if(timer)clearInterval(timer);
  timer=setInterval(refresh,5000);
 };
-async function refresh(){if(!active)return;const a=await db.from("students").select("id,name").eq("course_id",active.course_id).order("name");const b=await db.from("checkins").select("student_id").eq("session_id",active.id);if(a.error||b.error)return;const done=new Set((b.data||[]).map(x=>x.student_id));$("nAll").textContent=a.data.length;$("nYes").textContent=done.size;$("nNo").textContent=a.data.length-done.size;$("table").innerHTML="<table><tr><th>姓名</th><th>状态</th></tr>"+a.data.map(x=>`<tr><td>${esc(x.name)}</td><td class="${done.has(x.id)?"good":"bad"}">${done.has(x.id)?"已签到":"未签到"}</td></tr>`).join("")+"</table>"}
+async function refresh(){
+ if(!active)return;
+ const a=await db.from("students").select("id,name").eq("course_id",active.course_id).order("name");
+ const today=localDate();
+ const sess=await db.from("sessions").select("id").eq("course_id",active.course_id).eq("name",today);
+ if(a.error||sess.error)return;
+ const ids=(sess.data||[]).map(x=>x.id);let checkRows=[];
+ if(ids.length){const b=await db.from("checkins").select("student_id").in("session_id",ids);if(b.error)return;checkRows=b.data||[]}
+ const done=new Set(checkRows.map(x=>x.student_id));
+ $("nAll").textContent=a.data.length;$("nYes").textContent=done.size;$("nNo").textContent=a.data.length-done.size;
+ $("table").innerHTML='<div class="attendance-grid">'+a.data.map(x=>`<div class="attendance-item"><span>${esc(x.name)}</span><strong class="${done.has(x.id)?"good":"bad"}">${done.has(x.id)?"已签到":"未签到"}</strong></div>`).join("")+'</div>';
+}
 function esc(x){return String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("refresh").onclick=refresh;
 $("end").onclick=async()=>{if(!confirm("确定结束本次签到？"))return;const {error}=await db.from("sessions").update({is_active:false}).eq("id",active.id);if(error)alert(error.message);else{clearInterval(timer);alert("签到已结束")}};
@@ -238,13 +252,16 @@ $("export").onclick=async()=>{
   const {data:checks,error:ce}=await db.from("checkins").select("session_id,student_id");
   if(ce)throw ce;
   const sessionList=sessions||[],studentList=students||[],checkList=checks||[];
-  const dateLabel=x=>{const d=new Date(x.created_at||x.name);if(!Number.isNaN(d.getTime()))return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;return String(x.name||"签到")};
-  const dates=sessionList.map(dateLabel);
-  const rows=[["编号","姓名",...dates]];
-  const bySession=new Map();
-  checkList.forEach(c=>{if(!bySession.has(c.session_id))bySession.set(c.session_id,new Set());bySession.get(c.session_id).add(c.student_id)});
-  studentList.forEach((st,i)=>rows.push([i+1,st.name,...sessionList.map(sess=>(bySession.get(sess.id)||new Set()).has(st.id)?"已签到":"未签到")]));
-  const ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=[{wch:8},{wch:20},...dates.map(()=>({wch:16}))];
+  const dateLabel=x=>{const named=String(x.name||"").trim();if(/^\\d{4}年\\d{2}月\\d{2}日$/.test(named))return named.replace("年","-").replace("月","-").replace("日","");const d=new Date(x.created_at);if(!Number.isNaN(d.getTime()))return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;return named||"签到"};
+  const dateKeys=[...new Set(sessionList.map(dateLabel))].sort();
+  const sessionsByDate=new Map();
+  sessionList.forEach(sess=>{const d=dateLabel(sess);if(!sessionsByDate.has(d))sessionsByDate.set(d,new Set());sessionsByDate.get(d).add(sess.id)});
+  const byDate=new Map();
+  dateKeys.forEach(d=>byDate.set(d,new Set()));
+  checkList.forEach(c=>{for(const [d,ids] of sessionsByDate){if(ids.has(c.session_id))byDate.get(d).add(c.student_id)}});
+  const rows=[["编号","姓名",...dateKeys]];
+  studentList.forEach((st,i)=>rows.push([i+1,st.name,...dateKeys.map(d=>byDate.get(d).has(st.id)?"已签到":"未签到")]));
+  const ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=[{wch:8},{wch:20},...dateKeys.map(()=>({wch:16}))];
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"签到汇总");
   const safe=courseName.replace(/[\\/:*?"<>|]/g,"_");XLSX.writeFile(wb,`${safe}_课堂签到汇总.xlsx`);
  }catch(e){alert("导出失败："+(e.message||e))}
